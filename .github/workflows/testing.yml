@@ -1,4 +1,6 @@
-# Test each supported report format and publish coverage analysis once.
+# We can dogfood the Github action but using it within our own Github action
+# for this repository. The specs run as parallel jobs, then the coverage job
+# merges their results before the action checks them.
 name: Testing
 
 on:
@@ -10,19 +12,16 @@ on:
       - main
 jobs:
   rspec:
-    name: RSpec (SimpleCov ${{ matrix.simplecov }})
-    permissions: write-all
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
       matrix:
         include:
-          - simplecov: '0.22'
-            gemfile: gemfiles/simplecov_0_22.gemfile
-          - simplecov: '1.0.1'
-            gemfile: gemfiles/simplecov_1_x.gemfile
-    env:
-      BUNDLE_GEMFILE: ${{ matrix.gemfile }}
+          - group: integration
+            path: specs/integration
+          - group: unit
+            path: specs/lib
 
     steps:
       - uses: actions/checkout@v7
@@ -30,8 +29,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4.2'
-          bundler: '4.0.3'
+          bundler: default
           bundler-cache: true
 
       - name: Run tests
@@ -47,6 +45,37 @@ jobs:
           path: coverage/.resultset.json
           include-hidden-files: true
           if-no-files-found: error
+
+  rspec_simplecov_1:
+    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      contents: read
+    env:
+      BUNDLE_GEMFILE: gemfiles/simplecov_1_x.gemfile
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler: default
+          bundler-cache: true
+
+      - name: Run tests
+        env:
+          COVERAGE_GROUP: ${{ matrix.group }}
+        run: |
+          bundle exec rspec specs
+
+      - name: Analyze coverage
+        uses: ./
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          check_job_name: SimpleCov 1.x
+          minimum_suite_coverage: 85
+          minimum_file_coverage: 70
 
   coverage:
     needs: rspec
@@ -72,20 +101,17 @@ jobs:
       - name: Merge coverage
         run: bundle exec ruby script/collate_coverage.rb
 
-      # Use the native SimpleCov report to dogfood the checked-out action once.
-      - name: Analyze coverage
-        if: matrix.simplecov == '1.0.1'
-        uses: ./
+      # Using the current repo to perform coverage analysis
+      - uses: ./
         with:
-          check_job_name: SimpleCov ${{ matrix.simplecov }}
           minimum_suite_coverage: 85
           minimum_file_coverage: 70
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
   rspec-result:
     name: rspec
-    needs: [rspec, coverage]
+    needs: [rspec, rspec_simplecov_1, coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.rspec.result }}" = success && test "${{ needs.coverage.result }}" = success
+      - run: test "${{ needs.rspec.result }}" = success && test "${{ needs.rspec_simplecov_1.result }}" = success && test "${{ needs.coverage.result }}" = success

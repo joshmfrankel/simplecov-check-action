@@ -1,22 +1,40 @@
 # frozen_string_literal: true
 
 module Adapters
-  # Value object for interacting with native SimpleCov and simplecov-json results.
   class SimpleCovJsonResult
+    LEGACY_DEFAULT_MINIMUM_COVERAGE = 70.0
     SUPPORTED_NATIVE_SCHEMA_MAJOR = "1"
+    UNSUPPORTED_FORMAT_REASON = "coverage JSON is not simplecov-json output"
 
-    attr_reader :failing_coverage, :minimum_coverage
+    attr_reader :failing_coverage, :minimum_coverage, :skip_reason
 
     def initialize(coverage_json_path:, minimum_coverage:)
       @coverage_json_path = coverage_json_path
-      @minimum_coverage = Float(minimum_coverage)
-      @coverage_files = load_coverage_files if File.readable?(@coverage_json_path)
+      @configured_minimum_coverage = parse_minimum_coverage(minimum_coverage)
+      @readable = File.file?(@coverage_json_path) && File.readable?(@coverage_json_path)
+      @format, @files, @skip_reason = read_coverage
+      @minimum_coverage = effective_minimum_coverage
+      @skip_reason = native_unconfigured_reason if native_unconfigured?
       @failing_coverage = set_failing_coverage
-      log_unreadable_coverage_file if Configuration.debug_mode? && !File.readable?(@coverage_json_path)
+
+      if Configuration.debug_mode? && !@readable
+        $stdout.puts <<~JSON
+          #{@coverage_json_path} was not a readable SimpleCov coverage JSON file.
+
+          Make sure your test suite generated a coverage report, or set coverage_json_path
+          to the correct file.
+        JSON
+      end
+
+      warn_unsupported_format if unsupported_format?
     end
 
     def enabled?
-      !@coverage_files.nil?
+      !@files.nil? && !@minimum_coverage.nil?
+    end
+
+    def unsupported_format?
+      @readable && !enabled?
     end
 
     def passed?
@@ -33,79 +51,97 @@ module Adapters
 
     private
 
-    def set_failing_coverage
-      return [] unless enabled?
+    def parse_minimum_coverage(minimum_coverage)
+      return if minimum_coverage.nil?
 
-      @coverage_files.select do |file|
-        file["covered_percent"] < @minimum_coverage
-      end
+      value = minimum_coverage.to_s.strip
+      return if value.empty?
+
+      Float(value)
+    rescue ArgumentError
+      raise ArgumentError, "minimum_file_coverage must be a number, got #{minimum_coverage.inspect}"
     end
 
-    def load_coverage_files
+    def read_coverage
+      return [nil, nil, nil] unless @readable
+
       json = JSON.parse(File.read(@coverage_json_path))
-      validate_coverage_files(coverage_files_from(json))
-    rescue JSON::ParserError => e
-      raise_invalid_format("invalid JSON: #{e.message}")
-    end
+      return [nil, nil, UNSUPPORTED_FORMAT_REASON] unless json.is_a?(Hash)
 
-    def coverage_files_from(json)
-      raise_invalid_format("expected a top-level JSON object") unless json.is_a?(Hash)
-      return json["files"] if json["files"].is_a?(Array)
-      return normalize_native_coverage(json) if native_coverage?(json)
+      files = json["files"]
+      return [:legacy, files, nil] if files.is_a?(Array)
+      return read_native_coverage(json) if native_coverage?(json)
 
-      raise_invalid_format(
-        "expected a top-level `files` array or native SimpleCov `meta` and `coverage` objects"
-      )
+      [nil, nil, UNSUPPORTED_FORMAT_REASON]
+    rescue JSON::ParserError
+      [nil, nil, UNSUPPORTED_FORMAT_REASON]
     end
 
     def native_coverage?(json)
       json["meta"].is_a?(Hash) && json["coverage"].is_a?(Hash)
     end
 
-    def normalize_native_coverage(json)
-      ensure_supported_native_schema!(json)
+    def read_native_coverage(json)
+      schema_version = json.dig("meta", "schema_version")
+      return [nil, nil, UNSUPPORTED_FORMAT_REASON] if schema_version.nil? || schema_version.to_s.empty?
 
-      json["coverage"].map do |filename, coverage|
+      schema_major = schema_version.to_s.split(".").first
+      unless schema_major == SUPPORTED_NATIVE_SCHEMA_MAJOR
+        return [:native, nil, "native SimpleCov schema version #{schema_version.inspect} is not supported"]
+      end
+
+      files = json["coverage"].map do |filename, coverage|
         covered_percent = coverage["lines_covered_percent"] if coverage.is_a?(Hash)
         {
           "filename" => filename,
           "covered_percent" => covered_percent
         }
       end
-    end
 
-    def ensure_supported_native_schema!(json)
-      schema_version = json.dig("meta", "schema_version")
-      schema_major = schema_version.to_s.split(".").first
-      return if schema_major == SUPPORTED_NATIVE_SCHEMA_MAJOR
-
-      raise_invalid_format("unsupported native SimpleCov schema version #{schema_version.inspect}; expected 1.x")
-    end
-
-    def validate_coverage_files(files)
       valid = files.all? do |file|
-        file.is_a?(Hash) &&
-          file["filename"].is_a?(String) &&
-          file["covered_percent"].is_a?(Numeric)
+        file["filename"].is_a?(String) && file["covered_percent"].is_a?(Numeric)
+      end
+      unless valid
+        return [:native, nil, "native SimpleCov report does not contain per-file line coverage percentages"]
       end
 
-      raise_invalid_format("each file must contain a filename and numeric line coverage percentage") unless valid
-
-      files
+      [:native, files, nil]
     end
 
-    def raise_invalid_format(reason)
-      message = "#{@coverage_json_path} is not a supported SimpleCov coverage JSON file: #{reason}"
-      raise ArgumentError, message
+    def effective_minimum_coverage
+      return @configured_minimum_coverage unless @configured_minimum_coverage.nil?
+      return LEGACY_DEFAULT_MINIMUM_COVERAGE if @format == :legacy && !@files.nil?
+
+      nil
     end
 
-    def log_unreadable_coverage_file
-      $stdout.puts <<~JSON
-        #{@coverage_json_path} was not a readable SimpleCov coverage JSON file.
+    def native_unconfigured?
+      @format == :native && !@files.nil? && @configured_minimum_coverage.nil?
+    end
 
-        Make sure your test suite generated a SimpleCov 1.x coverage report,
-        or configure the simplecov-json formatter when using older versions.
-      JSON
+    def native_unconfigured_reason
+      "set minimum_file_coverage to enable per-file checks for native SimpleCov 1.x reports"
+    end
+
+    def set_failing_coverage
+      return [] unless enabled?
+
+      @files.select do |file|
+        file["covered_percent"] < @minimum_coverage
+      end
+    end
+
+    def warn_unsupported_format
+      if @skip_reason == UNSUPPORTED_FORMAT_REASON
+        $stdout.puts <<~TEXT
+          #{@coverage_json_path} is not simplecov-json output, so the per-file coverage check was skipped.
+
+          SimpleCov's built-in JSON formatter and undercover's formatter also write coverage/coverage.json.
+          Point `coverage_json_path` at simplecov-json's output, or set it to a path that does not exist to silence this.
+        TEXT
+      else
+        $stdout.puts "#{@coverage_json_path} per-file coverage check was skipped: #{@skip_reason}"
+      end
     end
   end
 end

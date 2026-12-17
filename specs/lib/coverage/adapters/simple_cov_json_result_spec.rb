@@ -29,28 +29,25 @@ describe Adapters::SimpleCovJsonResult do
   end
 
   describe 'legacy simplecov-json results' do
-    subject(:result) do
-      described_class.new(
-        coverage_json_path: 'specs/fakes/optional_fake_simplecov_json.json',
-        minimum_coverage: 99
-      )
-    end
-
     it 'remains enabled and reports files below the threshold' do
+      result = build_result('specs/fakes/optional_fake_simplecov_json.json', minimum_coverage: 99)
+
       expect(result).to be_enabled
       expect(result.total_files_failing_coverage).to eq(4)
+    end
+
+    it 'defaults to 70 percent when minimum_coverage is not configured' do
+      result = build_result('specs/fakes/optional_fake_simplecov_json.json', minimum_coverage: nil)
+
+      expect(result).to be_enabled
+      expect(result.minimum_coverage).to eq(70.0)
+      expect(result.total_files_failing_coverage).to eq(1)
     end
   end
 
   describe 'native SimpleCov 1.x results' do
-    subject(:result) do
-      described_class.new(
-        coverage_json_path: 'specs/fakes/fake_simplecov_1_coverage.json',
-        minimum_coverage: 70
-      )
-    end
-
-    it 'normalizes line coverage and applies the threshold' do
+    it 'normalizes line coverage and applies an explicit threshold' do
+      result = build_result('specs/fakes/fake_simplecov_1_coverage.json', minimum_coverage: 70)
       failing_files = []
       result.each { |file| failing_files << file }
 
@@ -63,42 +60,21 @@ describe Adapters::SimpleCovJsonResult do
                                     }
                                   ])
     end
-  end
 
-  describe 'an unreadable coverage file' do
-    subject(:result) do
-      described_class.new(
-        coverage_json_path: 'specs/fakes/does_not_exist.json',
-        minimum_coverage: 70
+    it 'skips per-file checks when minimum_coverage is not configured' do
+      result = nil
+
+      expect do
+        result = build_result('specs/fakes/fake_simplecov_1_coverage.json', minimum_coverage: nil)
+      end.to output(/set minimum_file_coverage/).to_stdout
+
+      expect(result).not_to be_enabled
+      expect(result).to be_passed
+      expect(result.skip_reason).to eq(
+        'set minimum_file_coverage to enable per-file checks for native SimpleCov 1.x reports'
       )
     end
 
-    it 'disables per-file coverage checks' do
-      expect(result).not_to be_enabled
-      expect(result).to be_passed
-    end
-  end
-
-  describe 'an unsupported coverage format' do
-    it 'raises a descriptive error' do
-      expect do
-        described_class.new(
-          coverage_json_path: 'specs/fakes/fake_bad_format.json',
-          minimum_coverage: 70
-        )
-      end.to raise_error(ArgumentError, /is not a supported SimpleCov coverage JSON file/)
-    end
-  end
-
-  describe 'malformed JSON' do
-    it 'raises a descriptive error' do
-      with_coverage_file('{') do |path|
-        expect { build_result(path) }.to raise_error(ArgumentError, /invalid JSON/)
-      end
-    end
-  end
-
-  describe 'native schema versions' do
     it 'accepts additive 1.x schema versions' do
       with_coverage_file(native_coverage(schema_version: '1.1').to_json) do |path|
         result = build_result(path)
@@ -108,24 +84,57 @@ describe Adapters::SimpleCovJsonResult do
       end
     end
 
-    it 'rejects unsupported major schema versions' do
+    it 'skips unsupported major schema versions with a warning' do
       with_coverage_file(native_coverage(schema_version: '2.0').to_json) do |path|
+        result = nil
+
         expect do
-          build_result(path)
-        end.to raise_error(ArgumentError, /unsupported native SimpleCov schema version/)
+          result = build_result(path)
+        end.to output(/native SimpleCov schema version "2.0" is not supported/).to_stdout
+
+        expect(result).not_to be_enabled
+        expect(result).to be_passed
       end
     end
-  end
 
-  describe 'native coverage without a line percentage' do
-    it 'raises a descriptive error' do
+    it 'skips native coverage without line percentages' do
       coverage = native_coverage
       coverage['coverage']['lib/example.rb'].delete('lines_covered_percent')
 
       with_coverage_file(coverage.to_json) do |path|
+        result = nil
+
         expect do
-          build_result(path)
-        end.to raise_error(ArgumentError, /numeric line coverage percentage/)
+          result = build_result(path)
+        end.to output(/does not contain per-file line coverage percentages/).to_stdout
+
+        expect(result).not_to be_enabled
+      end
+    end
+  end
+
+  describe 'an unreadable coverage file' do
+    it 'disables per-file coverage checks' do
+      result = build_result('specs/fakes/does_not_exist.json', minimum_coverage: 70)
+
+      expect(result).not_to be_enabled
+      expect(result).to be_passed
+    end
+  end
+
+  describe 'unsupported coverage formats' do
+    ['', '[]', '{"files": {"a.py": {}}}', '{"meta": {"simplecov_version": "0.22.0"}, "coverage": {}}'].each do |content|
+      it "skips the per-file check with a warning for #{content.inspect}" do
+        with_coverage_file(content) do |path|
+          result = nil
+
+          expect do
+            result = build_result(path)
+          end.to output(/is not simplecov-json output/).to_stdout
+
+          expect(result).not_to be_enabled
+          expect(result).to be_passed
+        end
       end
     end
   end

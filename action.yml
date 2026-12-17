@@ -12,8 +12,7 @@ inputs:
     description: 'Minimum test suite coverage percentage'
     default: 90
   minimum_file_coverage:
-    description: 'Minimum line coverage percent for every file in a supported coverage JSON report'
-    default: 70
+    description: 'Minimum line coverage percent for every file. Legacy simplecov-json reports default to 70; set explicitly to enable native SimpleCov 1.x per-file checks'
   coverage_path:
     description: 'File path to coverage results'
     default: 'coverage/.last_run.json'

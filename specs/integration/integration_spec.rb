@@ -309,11 +309,12 @@ describe 'Check Action integration' do
       end
 
       context 'when native SimpleCov 1.x coverage file is present' do
-        it 'Fails when coverage is lower than the default file minimum and prints failing files' do
+        it 'Fails below an explicitly configured file minimum and prints failing files' do
           mock_time = instance_double(Time)
           expect(Time).to receive(:now).and_return(mock_time).twice
           expect(mock_time).to receive(:iso8601).and_return(the_time).twice
           minimum_suite_coverage = '49'
+          minimum_file_coverage = '70'
           failing_markdown_text = <<~TEXT
             ### Failed because the following files were below the minimum coverage
             | % | File |
@@ -327,8 +328,8 @@ describe 'Check Action integration' do
 
           stub_request(:patch, "https://api.github.com/repos/#{repo}/check-runs/#{check_run_id}")
             .with(body: { name: 'SimpleCov', head_sha: sha, status: 'completed', completed_at: the_time,
-                          conclusion: 'failure', output: { title: '1 file(s) below minimum 70.0% coverage',
-                                                          summary: "* 97.77% covered\n* #{minimum_suite_coverage}.0% minimum coverage for suite\n* 70.0 minimum coverage per file\n",
+                          conclusion: 'failure', output: { title: "1 file(s) below minimum #{minimum_file_coverage}.0% coverage",
+                                                          summary: "* 97.77% covered\n* #{minimum_suite_coverage}.0% minimum coverage for suite\n* #{minimum_file_coverage}.0 minimum coverage per file\n",
                                                           text: failing_markdown_text, annotations: [] } })
 
           ClimateControl.modify(
@@ -339,11 +340,45 @@ describe 'Check Action integration' do
             INPUT_COVERAGE_PATH: 'specs/fakes/fake_last_run.json',
             INPUT_COVERAGE_JSON_PATH: 'specs/fakes/fake_simplecov_1_coverage.json',
             INPUT_MINIMUM_SUITE_COVERAGE: minimum_suite_coverage,
-            INPUT_MINIMUM_FILE_COVERAGE: nil,
+            INPUT_MINIMUM_FILE_COVERAGE: minimum_file_coverage,
             INPUT_GITHUB_TOKEN: github_token,
             INPUT_ON_FAIL_STATUS: on_fail_status
           ) do
             CheckAction.new.call
+          end
+        end
+
+        it 'Skips per-file checks when minimum_file_coverage is not configured' do
+          mock_time = instance_double(Time)
+          expect(Time).to receive(:now).and_return(mock_time).twice
+          expect(mock_time).to receive(:iso8601).and_return(the_time).twice
+          minimum_suite_coverage = '49'
+          skip_reason = '* Per-file check skipped: set minimum_file_coverage to enable per-file checks for native SimpleCov 1.x reports'
+
+          stub_request(:post, "https://api.github.com/repos/#{repo}/check-runs")
+            .with(body: { name: 'SimpleCov', head_sha: sha, status: 'in_progress', started_at: the_time })
+            .to_return(body: { id: check_run_id }.to_json, status: 201)
+
+          stub_request(:patch, "https://api.github.com/repos/#{repo}/check-runs/#{check_run_id}")
+            .with(body: { name: 'SimpleCov', head_sha: sha, status: 'completed', completed_at: the_time,
+                          conclusion: 'success', output: { title: "97.77% covered (minimum #{minimum_suite_coverage}.0%)",
+                                                          summary: "* 97.77% covered\n* #{minimum_suite_coverage}.0% minimum coverage for suite\n#{skip_reason}\n",
+                                                          text: passing_markdown_text, annotations: [] } })
+
+          ClimateControl.modify(
+            GITHUB_EVENT_PATH: 'specs/fakes/fake_github_event_path_push.json',
+            GITHUB_SHA: sha,
+            GITHUB_REPOSITORY: repo,
+            INPUT_CHECK_JOB_NAME: 'SimpleCov',
+            INPUT_COVERAGE_PATH: 'specs/fakes/fake_last_run.json',
+            INPUT_COVERAGE_JSON_PATH: 'specs/fakes/fake_simplecov_1_coverage.json',
+            INPUT_MINIMUM_SUITE_COVERAGE: minimum_suite_coverage,
+            INPUT_MINIMUM_FILE_COVERAGE: nil,
+            INPUT_GITHUB_TOKEN: github_token
+          ) do
+            expect do
+              CheckAction.new.call
+            end.to output(/set minimum_file_coverage/).to_stdout
           end
         end
       end
