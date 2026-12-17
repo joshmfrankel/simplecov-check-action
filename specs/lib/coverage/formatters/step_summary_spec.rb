@@ -59,4 +59,13 @@ describe Formatters::StepSummary do
     expect { summary.write(nil) }.not_to raise_error
     expect { summary.write("") }.not_to raise_error
   end
+
+  it "warns and continues when the step summary cannot be written" do
+    summary = described_class.new(payload_adapter: payload_adapter)
+    allow(File).to receive(:open).and_raise(Errno::EACCES, "step_summary")
+
+    expect do
+      summary.write("step_summary")
+    end.to output(/step_summary could not be written/).to_stdout
+  end
 end
