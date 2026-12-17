@@ -35,6 +35,10 @@ class Configuration
     Utils::RetrieveCommitSha.call
   end
 
+  def self.github_step_summary
+    ENV['GITHUB_STEP_SUMMARY']
+  end
+
   def self.debug_mode?
     ENV['INPUT_DEBUG_MODE'] == 'true'
   end

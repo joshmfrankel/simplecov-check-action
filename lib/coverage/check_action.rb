@@ -29,6 +29,6 @@ class CheckAction
 
     # End Check Run
     request_object.patch(uri: formatted_end_check.as_uri, body: formatted_end_check.as_payload)
-    Formatters::StepSummary.new(payload_adapter: payload_adapter).write
+    Formatters::StepSummary.new(payload_adapter: payload_adapter).write(Configuration.github_step_summary)
   end
 end

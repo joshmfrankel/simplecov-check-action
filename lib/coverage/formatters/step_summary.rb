@@ -6,7 +6,7 @@ module Formatters
       @payload_adapter = payload_adapter
     end
 
-    def write(path = ENV["GITHUB_STEP_SUMMARY"])
+    def write(path)
       return if path.nil? || path.empty?
 
       File.open(path, "a") do |file|
