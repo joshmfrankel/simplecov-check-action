@@ -70,7 +70,7 @@ jobs:
 
       - name: Verify legacy coverage report
         run: |
-          bundle exec ruby -Ilib -rjson -r./lib/coverage/configuration -r./lib/coverage/adapters/simple_cov_json_result -e 'result = Adapters::SimpleCovJsonResult.new(coverage_json_path: "coverage/coverage.json", minimum_coverage: 70); abort("legacy coverage report was not accepted") unless result.enabled? && result.passed?'
+          bundle exec ruby script/verify_coverage_report.rb legacy 70
 
   coverage:
     needs: rspec
@@ -98,7 +98,7 @@ jobs:
 
       - name: Verify native coverage report
         run: |
-          bundle exec ruby -Ilib -rjson -r./lib/coverage/configuration -r./lib/coverage/adapters/simple_cov_json_result -e 'result = Adapters::SimpleCovJsonResult.new(coverage_json_path: "coverage/coverage.json", minimum_coverage: 70); abort("native coverage report was not accepted") unless result.enabled? && result.passed?'
+          bundle exec ruby script/verify_coverage_report.rb native 70
 
       # Using the current repo to perform coverage analysis
       - uses: ./

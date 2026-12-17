@@ -23,6 +23,18 @@ describe Configuration do
       end
     end
 
+    it 'treats an empty minimum_file_coverage as unset' do
+      ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: '') do
+        expect(described_class.minimum_file_coverage).to be_nil
+      end
+    end
+
+    it 'treats a whitespace-only minimum_file_coverage as unset' do
+      ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: '   ') do
+        expect(described_class.minimum_file_coverage).to be_nil
+      end
+    end
+
     it 'returns an explicitly configured minimum_file_coverage' do
       ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: '85') do
         expect(described_class.minimum_file_coverage).to eq('85')

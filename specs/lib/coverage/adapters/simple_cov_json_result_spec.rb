@@ -121,6 +121,24 @@ describe Adapters::SimpleCovJsonResult do
     end
   end
 
+  describe 'minimum coverage parsing' do
+    it 'treats a blank minimum_coverage as unconfigured' do
+      result = nil
+
+      expect do
+        result = build_result('specs/fakes/fake_simplecov_1_coverage.json', minimum_coverage: '   ')
+      end.to output(/set minimum_file_coverage/).to_stdout
+
+      expect(result).not_to be_enabled
+    end
+
+    it 'raises a clear error when minimum_coverage is not a number' do
+      expect do
+        build_result('specs/fakes/fake_simplecov_1_coverage.json', minimum_coverage: 'abc')
+      end.to raise_error(ArgumentError, /minimum_file_coverage must be a number, got "abc"/)
+    end
+  end
+
   describe 'an unreadable coverage file' do
     it 'disables per-file coverage checks' do
       result = build_result('specs/fakes/does_not_exist.json', minimum_coverage: 70)
@@ -138,7 +156,7 @@ describe Adapters::SimpleCovJsonResult do
 
           expect do
             result = build_result(path)
-          end.to output(/is not simplecov-json output/).to_stdout
+          end.to output(/is not a supported SimpleCov coverage report/).to_stdout
 
           expect(result).not_to be_enabled
           expect(result).to be_passed

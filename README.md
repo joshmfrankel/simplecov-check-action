@@ -186,12 +186,13 @@ For native SimpleCov 1.x reports, per-file checks only run when
 `minimum_file_coverage` is set explicitly. Omit it or set it to 0 to disable
 per-file failures.
 
-### The log says my coverage.json "is not simplecov-json output"
+### The log says my coverage.json "is not a supported SimpleCov coverage report"
 
-SimpleCov's built-in JSON formatter (0.x) and undercover's formatter also write
+SimpleCov's 0.x built-in JSON formatter and undercover's formatter also write
 `coverage/coverage.json`, in formats without per-file percentages. SimpleCov+
 Action then skips the per-file check and still checks suite coverage. Point
-`coverage_json_path` at simplecov-json's output to keep the per-file check.
+`coverage_json_path` at SimpleCov 1.x's native report, or at simplecov-json's
+output for legacy SimpleCov 0.x, to keep the per-file check.
 
 For native SimpleCov 1.x reports, set `minimum_file_coverage` explicitly to
 enable per-file checks.

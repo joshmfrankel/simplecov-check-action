@@ -4,7 +4,7 @@ module Adapters
   class SimpleCovJsonResult
     LEGACY_DEFAULT_MINIMUM_COVERAGE = 70.0
     SUPPORTED_NATIVE_SCHEMA_MAJOR = "1"
-    UNSUPPORTED_FORMAT_REASON = "coverage JSON is not simplecov-json output"
+    UNSUPPORTED_FORMAT_REASON = "coverage JSON is not a supported SimpleCov coverage report"
 
     attr_reader :failing_coverage, :minimum_coverage, :skip_reason
 
@@ -27,15 +27,15 @@ module Adapters
         JSON
       end
 
-      warn_unsupported_format if unsupported_format?
+      warn_skip_reason if skipped?
     end
 
     def enabled?
       !@files.nil? && !@minimum_coverage.nil?
     end
 
-    def unsupported_format?
-      @readable && !enabled?
+    def skipped?
+      !@skip_reason.nil?
     end
 
     def passed?
@@ -133,13 +133,14 @@ module Adapters
       end
     end
 
-    def warn_unsupported_format
+    def warn_skip_reason
       if @skip_reason == UNSUPPORTED_FORMAT_REASON
         $stdout.puts <<~TEXT
-          #{@coverage_json_path} is not simplecov-json output, so the per-file coverage check was skipped.
+          #{@coverage_json_path} is not a supported SimpleCov coverage report, so the per-file coverage check was skipped.
 
-          SimpleCov's built-in JSON formatter and undercover's formatter also write coverage/coverage.json.
-          Point `coverage_json_path` at simplecov-json's output, or set it to a path that does not exist to silence this.
+          SimpleCov's 0.x built-in JSON formatter and undercover's formatter also write coverage/coverage.json without per-file percentages.
+          For SimpleCov 1.x, keep coverage_json_path pointed at the native report.
+          For legacy simplecov-json reports, point `coverage_json_path` at simplecov-json's output, or set it to a path that does not exist to silence this.
         TEXT
       else
         $stdout.puts "#{@coverage_json_path} per-file coverage check was skipped: #{@skip_reason}"
