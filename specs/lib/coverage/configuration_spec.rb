@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require './specs/spec_helper'
+require 'yaml'
 
 describe Configuration do
   describe 'matches defaults from action.yml' do
@@ -26,6 +27,12 @@ describe Configuration do
       ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: '85') do
         expect(described_class.minimum_file_coverage).to eq('85')
       end
+    end
+
+    it 'does not set a default minimum_file_coverage in action.yml' do
+      action = YAML.load_file('action.yml')
+
+      expect(action.dig('inputs', 'minimum_file_coverage')).not_to have_key('default')
     end
 
     it 'uses action.yml default for coverage_path' do
