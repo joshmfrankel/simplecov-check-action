@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require './specs/spec_helper'
+require "tempfile"
 
 describe 'Check Action integration' do
   let(:github_token) { 'hzI7onpyGIGAjg==' }
@@ -100,6 +101,45 @@ describe 'Check Action integration' do
           INPUT_GITHUB_TOKEN: github_token
         ) do
           CheckAction.new.call
+        end
+      end
+
+      it 'writes coverage results to the workflow step summary' do
+        Tempfile.create("step-summary") do |summary|
+          mock_time = instance_double(Time)
+          expect(Time).to receive(:now).and_return(mock_time).twice
+          expect(mock_time).to receive(:iso8601).and_return(the_time).twice
+          minimum_coverage = '80'
+
+          stub_request(:post, "https://api.github.com/repos/#{repo}/check-runs")
+            .with(body: { name: 'SimpleCov', head_sha: sha, status: 'in_progress', started_at: the_time })
+            .to_return(body: { id: check_run_id }.to_json, status: 201)
+
+          stub_request(:patch, "https://api.github.com/repos/#{repo}/check-runs/#{check_run_id}")
+            .with(body: { name: 'SimpleCov', head_sha: sha, status: 'completed', completed_at: the_time,
+                          conclusion: 'success', output: { title: "97.77% covered (minimum #{minimum_coverage}.0%)", summary: "* 97.77% covered\n" + "* #{minimum_coverage}.0% minimum coverage for suite\n\n", text: passing_markdown_text, annotations: [] } })
+
+          ClimateControl.modify(
+            GITHUB_EVENT_PATH: 'specs/fakes/fake_github_event_path_push.json',
+            GITHUB_SHA: sha,
+            GITHUB_REPOSITORY: repo,
+            GITHUB_STEP_SUMMARY: summary.path,
+            INPUT_CHECK_JOB_NAME: 'SimpleCov',
+            INPUT_COVERAGE_PATH: 'specs/fakes/fake_last_run.json',
+            INPUT_COVERAGE_JSON_PATH: 'specs/fakes/xx_not_a_file.json',
+            INPUT_MINIMUM_SUITE_COVERAGE: minimum_coverage,
+            INPUT_MINIMUM_FILE_COVERAGE: minimum_coverage,
+            INPUT_GITHUB_TOKEN: github_token
+          ) do
+            CheckAction.new.call
+          end
+
+          expect(File.read(summary.path)).to include(
+            "## SimpleCov+ coverage",
+            "**97.77% covered (minimum #{minimum_coverage}.0%)**",
+            "* 97.77% covered",
+            "* #{minimum_coverage}.0% minimum coverage for suite"
+          )
         end
       end
 

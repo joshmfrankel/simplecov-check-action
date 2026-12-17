@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+require "./specs/spec_helper"
+require "tempfile"
+
+describe Formatters::StepSummary do
+  let(:payload_adapter) { instance_double(Adapters::GithubEndCheckPayload) }
+
+  before do
+    allow(payload_adapter).to receive(:title).and_return("97.77% covered (minimum 90.0%)")
+    allow(payload_adapter).to receive(:summary).and_return(
+      "* 97.77% covered\n* 90.0% minimum coverage for suite\n"
+    )
+    allow(payload_adapter).to receive(:text).and_return("No details to show")
+  end
+
+  it "writes a passing coverage summary" do
+    Tempfile.create("step-summary") do |file|
+      described_class.new(payload_adapter: payload_adapter).write(file.path)
+
+      expect(File.read(file.path)).to eq(<<~MARKDOWN)
+        ## SimpleCov+ coverage
+
+        **97.77% covered (minimum 90.0%)**
+
+        * 97.77% covered
+        * 90.0% minimum coverage for suite
+      MARKDOWN
+    end
+  end
+
+  it "includes failing file details when present" do
+    allow(payload_adapter).to receive(:text).and_return(
+      "### Failed because the following files were below the minimum coverage\n" \
+      "| % | File |\n" \
+      "| ---- | -------- |\n" \
+      "| 50.0 | lib/coverage/check_action.rb |\n"
+    )
+
+    Tempfile.create("step-summary") do |file|
+      described_class.new(payload_adapter: payload_adapter).write(file.path)
+
+      expect(File.read(file.path)).to include("| 50.0 | lib/coverage/check_action.rb |")
+    end
+  end
+
+  it "appends to an existing step summary" do
+    Tempfile.create("step-summary") do |file|
+      File.write(file.path, "Existing content\n")
+      described_class.new(payload_adapter: payload_adapter).write(file.path)
+
+      expect(File.read(file.path)).to start_with("Existing content\n## SimpleCov+ coverage")
+    end
+  end
+
+  it "does nothing when the step summary path is missing or empty" do
+    summary = described_class.new(payload_adapter: payload_adapter)
+
+    expect { summary.write(nil) }.not_to raise_error
+    expect { summary.write("") }.not_to raise_error
+  end
+end
