@@ -6,6 +6,9 @@ FEATURES
 FIXES
 - Skip the per-file check with a warning, instead of crashing, when `coverage_json_path` isn't simplecov-json output
 
+UPGRADES
+- Upgrade to Ruby 4.0.10
+
 # 1.1.0
 
 - Dockerfile moves to slim from alpine [19](https://github.com/joshmfrankel/simplecov-check-action/pull/19)
