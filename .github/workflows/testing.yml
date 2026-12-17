@@ -1,5 +1,6 @@
 # We can dogfood the Github action but using it within our own Github action
-# for this repository
+# for this repository. The specs run as parallel jobs, then the coverage job
+# merges their results before the action checks them.
 name: Testing
 
 on:
@@ -11,11 +12,19 @@ on:
       - main
 jobs:
   rspec:
-    permissions: write-all
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - group: integration
+            path: specs/integration
+          - group: unit
+            path: specs/lib
 
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -24,12 +33,54 @@ jobs:
           bundler-cache: true
 
       - name: Run tests
+        env:
+          COVERAGE_GROUP: ${{ matrix.group }}
         run: |
-          bundle exec rspec specs/
+          bundle exec rspec ${{ matrix.path }}
+
+      - name: Upload coverage resultset
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.group }}
+          path: coverage/.resultset.json
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage:
+    needs: rspec
+    permissions:
+      checks: write
+      contents: read
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler: default
+          bundler-cache: true
+
+      - name: Download coverage resultsets
+        uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+
+      - name: Merge coverage
+        run: bundle exec ruby script/collate_coverage.rb
 
       # Using the current repo to perform coverage analysis
-      - uses: joshmfrankel/simplecov-check-action@main
+      - uses: ./
         with:
           minimum_suite_coverage: 85
           minimum_file_coverage: 70
           github_token: ${{ secrets.GITHUB_TOKEN }}
+
+  rspec-result:
+    name: rspec
+    needs: [rspec, coverage]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.rspec.result }}" = success && test "${{ needs.coverage.result }}" = success

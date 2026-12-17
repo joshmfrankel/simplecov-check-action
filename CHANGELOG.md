@@ -1,5 +1,12 @@
 # Unreleased
 
+FEATURES
+- Support and document merged coverage from parallel jobs, and dogfood it in this repo's workflow
+- Ruby 4.0.10 upgrade
+
+FIXES
+- Skip the per-file check with a warning, instead of crashing, when `coverage_json_path` isn't simplecov-json output
+
 # 1.1.0
 
 - Dockerfile moves to slim from alpine [19](https://github.com/joshmfrankel/simplecov-check-action/pull/19)

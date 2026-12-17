@@ -1,4 +1,4 @@
-FROM ruby:3.4.2-slim
+FROM ruby:4.0.10-slim
 
 COPY lib /action/lib
 

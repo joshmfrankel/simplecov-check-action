@@ -1,0 +1,11 @@
+{
+  "meta": {
+    "simplecov_version": "0.22.0"
+  },
+  "coverage": {
+    "/home/runner/work/simplecov-check-action/simplecov-check-action/lib/coverage/check_action.rb": {
+      "lines": [null, null, null, 1, 1, 0, null, null]
+    }
+  },
+  "groups": {}
+}
