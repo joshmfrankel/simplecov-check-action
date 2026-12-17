@@ -15,7 +15,8 @@ module Formatters
         file.puts "**#{@payload_adapter.title}**"
         file.puts
         file.puts @payload_adapter.summary
-        file.puts @payload_adapter.text unless @payload_adapter.text == "No details to show"
+        details = @payload_adapter.details_markdown
+        file.puts details if details
       end
     rescue SystemCallError => e
       $stdout.puts "#{path} could not be written, so the coverage step summary was skipped: #{e.message}"

@@ -11,7 +11,7 @@ describe Formatters::StepSummary do
     allow(payload_adapter).to receive(:summary).and_return(
       "* 97.77% covered\n* 90.0% minimum coverage for suite\n"
     )
-    allow(payload_adapter).to receive(:text).and_return("No details to show")
+    allow(payload_adapter).to receive(:details_markdown).and_return(nil)
   end
 
   it "writes a passing coverage summary" do
@@ -30,7 +30,7 @@ describe Formatters::StepSummary do
   end
 
   it "includes failing file details when present" do
-    allow(payload_adapter).to receive(:text).and_return(
+    allow(payload_adapter).to receive(:details_markdown).and_return(
       "### Failed because the following files were below the minimum coverage\n" \
       "| % | File |\n" \
       "| ---- | -------- |\n" \
