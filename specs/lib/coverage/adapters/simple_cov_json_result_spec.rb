@@ -29,15 +29,23 @@ describe Adapters::SimpleCovJsonResult do
   end
 
   describe 'legacy simplecov-json results' do
-    it 'remains enabled and reports files below the threshold' do
-      result = build_result('specs/fakes/optional_fake_simplecov_json.json', minimum_coverage: 99)
+    it 'remains enabled, reports files below the threshold, and warns that simplecov-json is deprecated' do
+      result = nil
+
+      expect do
+        result = build_result('specs/fakes/optional_fake_simplecov_json.json', minimum_coverage: 99)
+      end.to output(/simplecov-json support will be removed in the next release/).to_stdout
 
       expect(result).to be_enabled
       expect(result.total_files_failing_coverage).to eq(4)
     end
 
     it 'defaults to 70 percent when minimum_coverage is not configured' do
-      result = build_result('specs/fakes/optional_fake_simplecov_json.json', minimum_coverage: nil)
+      result = nil
+
+      expect do
+        result = build_result('specs/fakes/optional_fake_simplecov_json.json', minimum_coverage: nil)
+      end.to output(/uses the deprecated simplecov-json format/).to_stdout
 
       expect(result).to be_enabled
       expect(result.minimum_coverage).to eq(70.0)

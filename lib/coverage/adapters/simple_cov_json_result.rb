@@ -16,6 +16,7 @@ module Adapters
       @minimum_coverage = effective_minimum_coverage
       @skip_reason = native_unconfigured_reason if native_unconfigured?
       @failing_coverage = set_failing_coverage
+      warn_deprecated_legacy_format if @format == :legacy
 
       if Configuration.debug_mode? && !@readable
         $stdout.puts <<~JSON
@@ -68,9 +69,10 @@ module Adapters
       json = JSON.parse(File.read(@coverage_json_path))
       return [nil, nil, UNSUPPORTED_FORMAT_REASON] unless json.is_a?(Hash)
 
+      return read_native_coverage(json) if native_coverage?(json)
+
       files = json["files"]
       return [:legacy, files, nil] if files.is_a?(Array)
-      return read_native_coverage(json) if native_coverage?(json)
 
       [nil, nil, UNSUPPORTED_FORMAT_REASON]
     rescue JSON::ParserError
@@ -142,6 +144,13 @@ module Adapters
       else
         $stdout.puts "#{@coverage_json_path} per-file coverage check was skipped: #{@skip_reason}"
       end
+    end
+
+    def warn_deprecated_legacy_format
+      $stdout.puts <<~TEXT
+        #{@coverage_json_path} uses the deprecated simplecov-json format.
+        simplecov-json support will be removed in the next release. Upgrade to SimpleCov 1.x and remove the simplecov-json gem.
+      TEXT
     end
   end
 end

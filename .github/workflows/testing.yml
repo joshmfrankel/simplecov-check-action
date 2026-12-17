@@ -46,13 +46,12 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
-  rspec_simplecov_1:
+  rspec_simplecov_0_22:
     runs-on: ubuntu-latest
     permissions:
-      checks: write
       contents: read
     env:
-      BUNDLE_GEMFILE: gemfiles/simplecov_1_x.gemfile
+      BUNDLE_GEMFILE: gemfiles/simplecov_0_22.gemfile
 
     steps:
       - uses: actions/checkout@v7
@@ -69,18 +68,9 @@ jobs:
         run: |
           bundle exec rspec specs
 
-      - name: Verify native coverage report
+      - name: Verify legacy coverage report
         run: |
-          bundle exec ruby -Ilib -rjson -r./lib/coverage/configuration -r./lib/coverage/adapters/simple_cov_json_result -e 'result = Adapters::SimpleCovJsonResult.new(coverage_json_path: "coverage/coverage.json", minimum_coverage: 70); abort("native coverage report was not accepted") unless result.enabled? && result.passed?'
-
-      - name: Analyze coverage
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: ./
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          check_job_name: SimpleCov 1.x
-          minimum_suite_coverage: 85
-          minimum_file_coverage: 70
+          bundle exec ruby -Ilib -rjson -r./lib/coverage/configuration -r./lib/coverage/adapters/simple_cov_json_result -e 'result = Adapters::SimpleCovJsonResult.new(coverage_json_path: "coverage/coverage.json", minimum_coverage: 70); abort("legacy coverage report was not accepted") unless result.enabled? && result.passed?'
 
   coverage:
     needs: rspec
@@ -106,6 +96,10 @@ jobs:
       - name: Merge coverage
         run: bundle exec ruby script/collate_coverage.rb
 
+      - name: Verify native coverage report
+        run: |
+          bundle exec ruby -Ilib -rjson -r./lib/coverage/configuration -r./lib/coverage/adapters/simple_cov_json_result -e 'result = Adapters::SimpleCovJsonResult.new(coverage_json_path: "coverage/coverage.json", minimum_coverage: 70); abort("native coverage report was not accepted") unless result.enabled? && result.passed?'
+
       # Using the current repo to perform coverage analysis
       - uses: ./
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
@@ -116,8 +110,8 @@ jobs:
 
   rspec-result:
     name: rspec
-    needs: [rspec, rspec_simplecov_1, coverage]
+    needs: [rspec, rspec_simplecov_0_22, coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.rspec.result }}" = success && test "${{ needs.rspec_simplecov_1.result }}" = success && test "${{ needs.coverage.result }}" = success
+      - run: test "${{ needs.rspec.result }}" = success && test "${{ needs.rspec_simplecov_0_22.result }}" = success && test "${{ needs.coverage.result }}" = success
