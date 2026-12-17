@@ -170,6 +170,13 @@ SimpleCov's built-in JSON formatter and undercover's formatter also write
 Action then skips the per-file check and still checks suite coverage. Point
 `coverage_json_path` at simplecov-json's output to keep the per-file check.
 
+### Where can I see coverage in the workflow Summary?
+
+SimpleCov+ Action writes a coverage summary card to the job's Summary tab using
+`$GITHUB_STEP_SUMMARY`. The GitHub check run still appears with the commit's
+checks, while the summary card appears in the workflow run that called the
+action.
+
 ### My Code Coverage isn't accurate for Rails parallelize
 
 Use the following configuration within your test_helper.rb or spec_helper.rb:

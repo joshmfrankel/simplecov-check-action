@@ -12,5 +12,6 @@ require_relative "./coverage/adapters/simple_cov_json_result"
 require_relative "./coverage/adapters/github_end_check_payload"
 require_relative "./coverage/formatters/start_check_run"
 require_relative "./coverage/formatters/end_check_run"
+require_relative "./coverage/formatters/step_summary"
 
 CheckAction.new.call

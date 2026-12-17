@@ -32,12 +32,14 @@ module Adapters
       SUMMARY
     end
 
-    def text
+    def details_markdown
       if @coverage_detailed_results.enabled? && !@coverage_detailed_results.passed?
         build_detailed_markdown_results
-      else
-        "No details to show"
       end
+    end
+
+    def text
+      details_markdown || "No details to show"
     end
 
     private

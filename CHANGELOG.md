@@ -2,6 +2,7 @@
 
 FEATURES
 - Support and document merged coverage from parallel jobs, and dogfood it in this repo's workflow
+- Write a coverage summary card to the GitHub Actions job Summary tab
 - Ruby 4.0.10 upgrade
 
 FIXES
