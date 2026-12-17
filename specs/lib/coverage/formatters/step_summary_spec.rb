@@ -55,9 +55,10 @@ describe Formatters::StepSummary do
 
   it "does nothing when the step summary path is missing or empty" do
     summary = described_class.new(payload_adapter: payload_adapter)
+    expect(File).not_to receive(:open)
 
-    expect { summary.write(nil) }.not_to raise_error
-    expect { summary.write("") }.not_to raise_error
+    expect { summary.write(nil) }.not_to output.to_stdout
+    expect { summary.write("") }.not_to output.to_stdout
   end
 
   it "warns and continues when the step summary cannot be written" do
