@@ -71,6 +71,8 @@ When your tests run across several jobs (a matrix, or unit and feature specs spl
 2. Upload each job's `coverage/.resultset.json` as an artifact.
 3. In a final job, download the artifacts, merge them with `SimpleCov.collate`, and run the action.
 
+This repository runs this setup in its own CI: see [`.github/workflows/testing.yml`](https://github.com/joshmfrankel/simplecov-check-action/blob/main/.github/workflows/testing.yml), with [`specs/simplecov_profile.rb`](https://github.com/joshmfrankel/simplecov-check-action/blob/main/specs/simplecov_profile.rb) and [`script/collate_coverage.rb`](https://github.com/joshmfrankel/simplecov-check-action/blob/main/script/collate_coverage.rb).
+
 Define your SimpleCov setup as a profile, so the test jobs and the merge use the same filters and formatters:
 
 ```ruby
