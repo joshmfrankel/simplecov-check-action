@@ -25,13 +25,10 @@ module Adapters
 
     # TODO: removed (by #{@coverage_results.minimum_coverage_type})
     def summary
-      detailed_summary = ""
-      detailed_summary = "* #{@coverage_detailed_results.minimum_coverage} minimum coverage per file" if @coverage_detailed_results.enabled?
-
       <<~SUMMARY
         * #{@coverage_results.covered_percent}% covered
         * #{@coverage_results.minimum_coverage}% minimum coverage for suite
-        #{detailed_summary}
+        #{per_file_summary}
       SUMMARY
     end
 
@@ -44,6 +41,16 @@ module Adapters
     end
 
     private
+
+    def per_file_summary
+      if @coverage_detailed_results.enabled?
+        "* #{@coverage_detailed_results.minimum_coverage} minimum coverage per file"
+      elsif @coverage_detailed_results.unsupported_format?
+        "* Per-file check skipped: coverage JSON is not simplecov-json output"
+      else
+        ""
+      end
+    end
 
     def build_detailed_markdown_results
       text_results = <<~TEXT
