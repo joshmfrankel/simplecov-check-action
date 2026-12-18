@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require './specs/spec_helper'
+require 'yaml'
 
 describe Configuration do
   describe 'matches defaults from action.yml' do
@@ -16,10 +17,34 @@ describe Configuration do
       end
     end
 
-    it 'uses action.yml default for minimum_file_coverage' do
+    it 'leaves minimum_file_coverage unset when not provided' do
       ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: nil) do
-        expect(described_class.minimum_file_coverage).to eq('70')
+        expect(described_class.minimum_file_coverage).to be_nil
       end
+    end
+
+    it 'treats an empty minimum_file_coverage as unset' do
+      ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: '') do
+        expect(described_class.minimum_file_coverage).to be_nil
+      end
+    end
+
+    it 'treats a whitespace-only minimum_file_coverage as unset' do
+      ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: '   ') do
+        expect(described_class.minimum_file_coverage).to be_nil
+      end
+    end
+
+    it 'returns an explicitly configured minimum_file_coverage' do
+      ClimateControl.modify(INPUT_MINIMUM_FILE_COVERAGE: '85') do
+        expect(described_class.minimum_file_coverage).to eq('85')
+      end
+    end
+
+    it 'does not set a default minimum_file_coverage in action.yml' do
+      action = YAML.load_file('action.yml')
+
+      expect(action.dig('inputs', 'minimum_file_coverage')).not_to have_key('default')
     end
 
     it 'uses action.yml default for coverage_path' do

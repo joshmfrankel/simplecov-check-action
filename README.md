@@ -33,11 +33,27 @@ Most useful is the **minimum_suite_coverage** option as it allows specification 
 
 ## Advanced Installation
 
-The advanced installation switches the coverage failing mode from **overall test coverage** to **per file coverage**. This is similiar to the `minimum_coverage_by_file` option that SimpleCov provides. See [minimum_coverage_by_file](https://github.com/simplecov-ruby/simplecov#minimum-coverage-by-file)
+The advanced installation switches the coverage failing mode from **overall test coverage** to **per file coverage**. This is similar to the `minimum_coverage_by_file` option that SimpleCov provides. See [minimum_coverage_by_file](https://github.com/simplecov-ruby/simplecov#minimum-coverage-by-file)
 
-In order to activate advanced mode, you'll need to configure the simplecov-json gem. See [Usage](https://github.com/vicentllongo/simplecov-json#usage) for simplecov-json.
+### SimpleCov 1.x
 
-You'll need to setup both the standard formatter as well as json formatter within your test_helper.rb. Example below:
+SimpleCov 1.x is the primary supported coverage flow. Its HTML formatter writes `coverage/coverage.json` in SimpleCov's native schema, and SimpleCov+ Action reads per-file `lines_covered_percent` values from that report. Per-file enforcement is opt-in: set `minimum_file_coverage` explicitly in your workflow to enable it.
+
+```yml
+- uses: joshmfrankel/simplecov-check-action@main
+  with:
+    github_token: ${{ secrets.GITHUB_TOKEN }}
+    minimum_file_coverage: 70
+```
+
+If `minimum_file_coverage` is omitted, suite coverage is still checked and the per-file check is skipped. Set `minimum_file_coverage: 0` to disable per-file failures.
+
+### SimpleCov 0.x
+
+> [!WARNING]
+> SimpleCov 0.x and `simplecov-json` support is deprecated and will be removed in the next release. Upgrade to SimpleCov 1.x and remove the `simplecov-json` gem.
+
+To activate per-file coverage checks with older SimpleCov versions, configure the [simplecov-json](https://github.com/vicentllongo/simplecov-json) gem. Set up both the standard formatter and JSON formatter in your `test_helper.rb` or `spec_helper.rb`:
 
 ```ruby
 require "simplecov"
@@ -50,6 +66,8 @@ SimpleCov.start do
   # your config
 end
 ```
+
+When a deprecated legacy `simplecov-json` report is present and `minimum_file_coverage` is omitted, it defaults to 70%.
 
 One large benefit to this approach is that your code coverage minimum threshold is less skewed by outlier results. Said best by the SimpleCov documentation:
 
@@ -78,16 +96,18 @@ Define your SimpleCov setup as a profile, so the test jobs and the merge use the
 ```ruby
 # spec/simplecov_profile.rb
 require "simplecov"
-require "simplecov-json" # only needed for per-file coverage; remove the JSONFormatter line below with it
+require "simplecov-json" if Gem::Version.new(SimpleCov::VERSION) < Gem::Version.new("1.0.0")
 
 SimpleCov.profiles.define "my_app" do
   load_profile "rails" # for Rails apps
   enable_coverage :branch
   command_name ["RSpec", ENV.fetch("COVERAGE_GROUP", "")].reject(&:empty?).join(" ")
-  formatter SimpleCov::Formatter::MultiFormatter.new([
-    SimpleCov::Formatter::HTMLFormatter,
-    SimpleCov::Formatter::JSONFormatter
-  ])
+  if Gem::Version.new(SimpleCov::VERSION) < Gem::Version.new("1.0.0")
+    formatter SimpleCov::Formatter::MultiFormatter.new([
+      SimpleCov::Formatter::HTMLFormatter,
+      SimpleCov::Formatter::JSONFormatter
+    ])
+  end
 end
 ```
 
@@ -158,17 +178,24 @@ First off there is a `debug` option which prints many of the API calls made to G
 
 ### I don't want to fail coverage on a per-file basis
 
-If you've configured SimpleCov-json then SimpleCov+ Action will automatically
-fail CI when any file is below the minimum file coverage. This can be disabled if
-you want to utilize SimpleCov-json but don't want SimpleCov+ Action to fail by
-setting `minimum_file_coverage` to 0.
+For legacy `simplecov-json` reports (deprecated), SimpleCov+ Action fails CI
+when any file is below `minimum_file_coverage`, which defaults to 70%. Set
+`minimum_file_coverage` to 0 to disable per-file failures.
 
-### The log says my coverage.json "is not simplecov-json output"
+For native SimpleCov 1.x reports, per-file checks only run when
+`minimum_file_coverage` is set explicitly. Omit it or set it to 0 to disable
+per-file failures.
 
-SimpleCov's built-in JSON formatter and undercover's formatter also write
-`coverage/coverage.json`, in a format without per-file percentages. SimpleCov+
+### The log says my coverage.json "is not a supported SimpleCov coverage report"
+
+SimpleCov's 0.x built-in JSON formatter and undercover's formatter also write
+`coverage/coverage.json`, in formats without per-file percentages. SimpleCov+
 Action then skips the per-file check and still checks suite coverage. Point
-`coverage_json_path` at simplecov-json's output to keep the per-file check.
+`coverage_json_path` at SimpleCov 1.x's native report, or at simplecov-json's
+output for legacy SimpleCov 0.x, to keep the per-file check.
+
+For native SimpleCov 1.x reports, set `minimum_file_coverage` explicitly to
+enable per-file checks.
 
 ### Where can I see coverage in the workflow Summary?
 
@@ -218,6 +245,13 @@ git clone git@github.com:joshmfrankel/simplecov-check-action.git
 cd simplecov-check-action
 bundle install
 bundle exec rspec specs
+```
+
+CI runs the suite against SimpleCov 1.x by default and against SimpleCov 0.22 with `simplecov-json` in a legacy fallback job. Run the legacy dependency set locally with:
+
+```bash
+BUNDLE_GEMFILE=gemfiles/simplecov_0_22.gemfile bundle install
+BUNDLE_GEMFILE=gemfiles/simplecov_0_22.gemfile bundle exec rspec specs
 ```
 
 # Contributing

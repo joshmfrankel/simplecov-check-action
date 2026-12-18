@@ -3,11 +3,15 @@
 FEATURES
 - Support and document merged coverage from parallel jobs, and dogfood it in this repo's workflow
 - Write a coverage summary card to the GitHub Actions job Summary tab
+- Make SimpleCov 1.x the primary coverage flow and support native coverage JSON reports with opt-in per-file checks
 - Ruby 4.0.10 upgrade
 
 FIXES
 - Skip the per-file check with a warning, instead of crashing, when `coverage_json_path` isn't simplecov-json output
 - Pin Docker base image to an immutable digest and run the action as non-root `appuser` [41](https://github.com/joshmfrankel/simplecov-check-action/pull/41)
+
+DEPRECATIONS
+- Support for `simplecov-json` reports is deprecated and will be removed in the next release; upgrade to SimpleCov 1.x and remove the `simplecov-json` gem
 
 # 1.1.0
 

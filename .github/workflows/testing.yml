@@ -46,6 +46,32 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
+  rspec_simplecov_0_22:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      BUNDLE_GEMFILE: gemfiles/simplecov_0_22.gemfile
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          bundler: default
+          bundler-cache: true
+
+      - name: Run tests
+        env:
+          COVERAGE_GROUP: ${{ matrix.group }}
+        run: |
+          bundle exec rspec specs
+
+      - name: Verify legacy coverage report
+        run: |
+          bundle exec ruby script/verify_coverage_report.rb legacy 70
+
   coverage:
     needs: rspec
     permissions:
@@ -70,8 +96,13 @@ jobs:
       - name: Merge coverage
         run: bundle exec ruby script/collate_coverage.rb
 
+      - name: Verify native coverage report
+        run: |
+          bundle exec ruby script/verify_coverage_report.rb native 70
+
       # Using the current repo to perform coverage analysis
       - uses: ./
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         with:
           minimum_suite_coverage: 85
           minimum_file_coverage: 70
@@ -79,8 +110,8 @@ jobs:
 
   rspec-result:
     name: rspec
-    needs: [rspec, coverage]
+    needs: [rspec, rspec_simplecov_0_22, coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.rspec.result }}" = success && test "${{ needs.coverage.result }}" = success
+      - run: test "${{ needs.rspec.result }}" = success && test "${{ needs.rspec_simplecov_0_22.result }}" = success && test "${{ needs.coverage.result }}" = success

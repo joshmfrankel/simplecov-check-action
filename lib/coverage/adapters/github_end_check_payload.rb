@@ -47,8 +47,8 @@ module Adapters
     def per_file_summary
       if @coverage_detailed_results.enabled?
         "* #{@coverage_detailed_results.minimum_coverage} minimum coverage per file"
-      elsif @coverage_detailed_results.unsupported_format?
-        "* Per-file check skipped: coverage JSON is not simplecov-json output"
+      elsif @coverage_detailed_results.skipped?
+        "* Per-file check skipped: #{@coverage_detailed_results.skip_reason}"
       else
         ""
       end

@@ -10,9 +10,8 @@ group :test do
   gem "pry-nav"
   gem "rspec"
   gem "webmock"
-  gem "simplecov"
+  gem "simplecov", ENV.fetch("SIMPLECOV_REQUIREMENT", "~> 1.0")
   gem "climate_control"
 
-  # Optional for more robust reporting
-  gem "simplecov-json"
+  gem "simplecov-json" if ENV["SIMPLECOV_JSON_FORMATTER"] == "true"
 end
