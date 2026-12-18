@@ -2,6 +2,7 @@
 
 FEATURES
 - Support and document merged coverage from parallel jobs, and dogfood it in this repo's workflow
+- Write a coverage summary card to the GitHub Actions job Summary tab
 - Make SimpleCov 1.x the primary coverage flow and support native coverage JSON reports with opt-in per-file checks
 - Ruby 4.0.10 upgrade
 

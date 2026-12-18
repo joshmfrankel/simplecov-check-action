@@ -197,6 +197,13 @@ output for legacy SimpleCov 0.x, to keep the per-file check.
 For native SimpleCov 1.x reports, set `minimum_file_coverage` explicitly to
 enable per-file checks.
 
+### Where can I see coverage in the workflow Summary?
+
+SimpleCov+ Action writes a coverage summary card to the job's Summary tab using
+`$GITHUB_STEP_SUMMARY`. The GitHub check run still appears with the commit's
+checks, while the summary card appears in the workflow run that called the
+action.
+
 ### My Code Coverage isn't accurate for Rails parallelize
 
 Use the following configuration within your test_helper.rb or spec_helper.rb:
